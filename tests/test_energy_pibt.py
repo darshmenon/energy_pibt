@@ -35,3 +35,10 @@ def test_frozen_robots_do_not_move():
     for _ in range(5):
         pl.step(frozen={0})
     assert pl.cells[0] == (2, 1)
+
+
+def test_threshold_baseline_charges_and_energy_beats_it():
+    thr, aware = totals(6, 'threshold', e.CHARGERS), totals(6, True, e.CHARGERS)
+    assert thr['charge_ticks'] > 0 and thr['collisions'] == 0
+    assert aware['flat'] <= thr['flat']
+    assert aware['goals'] >= thr['goals']

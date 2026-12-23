@@ -10,7 +10,8 @@ Energy-aware mode (aware=True):
     heads for a charger;
   * chargers hold one robot each; a charging robot is frozen until full and other robots
     queue next to it.
-Baseline (aware=False) never charges.
+Baselines: aware=False never charges; aware='threshold' charges whenever the battery drops to
+THRESHOLD, with no trip planning (goals are picked without an energy check).
 
 Rule declared before the reported run of `compare` (10 seeds x 400 ticks, 6 and 10 robots):
 at every robot count the energy-aware mode has 0 collisions, at most 10% of robot-runs flat,
@@ -38,6 +39,7 @@ MOVE_COST = 1.0
 WAIT_COST = 0.2
 CHARGE_RATE = 6.0
 RESERVE = 20.0
+THRESHOLD = 25.0
 MOVES = ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1))
 
 
@@ -122,6 +124,7 @@ def collisions(before, after):
 
 
 def run(n, seed, aware, ticks=400, capacity=CAPACITY, chargers=CHARGERS):
+    policy = 'energy' if aware is True else 'threshold' if aware == 'threshold' else 'none'
     """Returns dict: goals, collisions, flat (robots at zero at the end), charge_ticks."""
     grid = Grid()
     rng = random.Random(seed)
@@ -145,7 +148,7 @@ def run(n, seed, aware, ticks=400, capacity=CAPACITY, chargers=CHARGERS):
             g = rng.choice(spots)
             if g == cell or g in taken:
                 continue
-            if aware:
+            if policy == 'energy':
                 trip = (grid.dist_to(g)[cell] + grid.dist_to(nearest_charger(g, False))[g]) * MOVE_COST
                 if batt[i] < trip + RESERVE:
                     break
@@ -159,7 +162,7 @@ def run(n, seed, aware, ticks=400, capacity=CAPACITY, chargers=CHARGERS):
         mode[i] = 'to_charge'
 
     for i in range(n):
-        if aware:
+        if policy != 'none':
             new_goal(i)
         else:
             pl.goals[i] = rng.choice(spots)
@@ -194,7 +197,10 @@ def run(n, seed, aware, ticks=400, capacity=CAPACITY, chargers=CHARGERS):
             if after[i] == pl.goals[i]:
                 stats['goals'] += 1
                 new_goal(i)
-            elif aware:
+            elif policy == 'threshold':
+                if batt[i] <= THRESHOLD:
+                    go_charge(i)
+            elif policy == 'energy':
                 back = grid.dist_to(nearest_charger(after[i], False))[after[i]] * MOVE_COST
                 if batt[i] <= back + RESERVE:
                     go_charge(i)
@@ -206,7 +212,7 @@ def compare(counts=(6, 10), seeds=10, ticks=400, chargers=CHARGERS):
     out = {}
     for n in counts:
         out[n] = {}
-        for name, aware in (('baseline', False), ('energy', True)):
+        for name, aware in (('baseline', False), ('threshold', 'threshold'), ('energy', True)):
             runs = [run(n, s, aware, ticks, chargers=chargers) for s in range(seeds)]
             out[n][name] = {k: sum(r[k] for r in runs) for k in runs[0]}
     return out

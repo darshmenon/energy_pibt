@@ -9,7 +9,7 @@ Energy-aware mode:
 - a robot already on its way heads to a charger when its battery falls to the trip back plus the reserve
 - a charger holds one robot, which is frozen until full; others retarget a free charger or queue
 
-The baseline never charges.
+Two baselines: `baseline` never charges; `threshold` charges whenever the battery drops to 25, with no trip planning (goals are picked without an energy check).
 
 ## Run
 
@@ -29,8 +29,10 @@ At 6 and 10 robots with 3 chargers: 0 collisions, at most 10% of robot-runs flat
 | robots | mode | goals | collisions | flat |
 |---|---|---|---|---|
 | 6 | baseline | 330 | 0 | 60/60 |
+| 6 | threshold | 1136 | 0 | 9/60 |
 | 6 | energy | 1578 | 0 | 5/60 |
 | 10 | baseline | 526 | 0 | 100/100 |
+| 10 | threshold | 716 | 0 | 63/100 |
 | 10 | energy | 1309 | 0 | 42/100 |
 
 - 6 robots: rule met (5/60 flat is 8%).
@@ -41,9 +43,14 @@ At 6 and 10 robots with 3 chargers: 0 collisions, at most 10% of robot-runs flat
 | robots | mode | goals | collisions | flat |
 |---|---|---|---|---|
 | 10 | baseline | 506 | 0 | 100/100 |
+| 10 | threshold | 2067 | 0 | 0/100 |
 | 10 | energy | 2411 | 0 | 0/100 |
 
-The baseline is weak by design: with a 60-unit battery every robot is flat within about 80 ticks, so the goal counts mostly show the cost of not charging. Earlier runs while building this failed the rule (85-95% flat) because of a charger-claim bug and a small reserve; both were fixed before the numbers above.
+The `threshold` rows were added later for a fair comparison; no pass rule was written down before that run. Energy-aware has fewer flat robots than `threshold` with 3 chargers (5 vs 9 of 60, 42 vs 63 of 100) and more goals everywhere (1578 vs 1136, 1309 vs 716, 2411 vs 2067); with 5 chargers both have none flat.
+
+The never-charging baseline is weak by design: with a 60-unit battery every robot is flat within about 80 ticks, so the goal counts mostly show the cost of not charging. Earlier runs while building this failed the rule (85-95% flat) because of a charger-claim bug and a small reserve; both were fixed before the numbers above.
+
+Charger placement (10 robots, 3 chargers, energy mode, same seeds; tried after the results above, no rule set beforehand): chargers on the middle aisle (row 4) gave 1309 goals and 42/100 flat; at the corners (1,1), (18,1), (1,7) 657 goals and 66/100 flat; on rows 1 and 7 at (9,1), (9,7), (18,4) 703 goals and 62/100 flat. Guess, not tested: chargers near the middle shorten trips more than keeping the aisle clear helps.
 
 Limits: one fixed map, one battery model, random goals, no charger queue priority, no check against real robot discharge curves.
 
