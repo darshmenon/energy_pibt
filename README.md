@@ -52,6 +52,18 @@ The never-charging baseline is weak by design: with a 60-unit battery every robo
 
 Charger placement (10 robots, 3 chargers, energy mode, same seeds; tried after the results above, no rule set beforehand): chargers on the middle aisle (row 4) gave 1309 goals and 42/100 flat; at the corners (1,1), (18,1), (1,7) 657 goals and 66/100 flat; on rows 1 and 7 at (9,1), (9,7), (18,4) 703 goals and 62/100 flat. Guess, not tested: chargers near the middle shorten trips more than keeping the aisle clear helps.
 
+Charger queue priority (`queue_priority=True`: robots heading to a charger move first, lowest battery first; tried with no rule set beforehand): at 10 robots and 3 chargers, energy mode goes from 42/100 flat and 1309 goals to 32/100 flat and 1413 goals; at 6 robots 0/60 flat and 1575 goals.
+
+Capacity and charge rate (10 robots, 3 chargers, energy mode with queue priority, 10 seeds x 400 ticks; flat robots out of 100, goals in brackets):
+
+| capacity \ charge rate | 3 | 6 | 12 |
+|---|---|---|---|
+| 40 | 54 (545) | 57 (643) | 59 (692) |
+| 60 | 22 (1131) | 32 (1413) | 23 (1606) |
+| 90 | 21 (1083) | 8 (1811) | 9 (2012) |
+
+3 chargers are enough for 10 robots (at most 10% flat) only at capacity 90 with charge rate 6 or more. At capacity 40 the fixed reserve of 20 is half the battery, so robots spend their time charging and still go flat. The 60 row is not monotone in charge rate (22, 32, 23), so with 10 seeds treat differences of around 10 as noise.
+
 Limits: one fixed map, one battery model, random goals, no charger queue priority, no check against real robot discharge curves.
 
 ## Credits

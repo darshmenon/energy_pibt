@@ -42,3 +42,10 @@ def test_threshold_baseline_charges_and_energy_beats_it():
     assert thr['charge_ticks'] > 0 and thr['collisions'] == 0
     assert aware['flat'] <= thr['flat']
     assert aware['goals'] >= thr['goals']
+
+
+def test_queue_priority_runs_clean_and_does_not_hurt():
+    plain = [e.run(10, s, True, 300) for s in range(3)]
+    queued = [e.run(10, s, True, 300, queue_priority=True) for s in range(3)]
+    assert sum(r['collisions'] for r in queued) == 0
+    assert sum(r['flat'] for r in queued) <= sum(r['flat'] for r in plain)

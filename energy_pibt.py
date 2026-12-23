@@ -77,6 +77,7 @@ class Pibt:
         self.goals = list(goals)
         self.waited = [0] * len(starts)
         self.rng = random.Random(seed)
+        self.bias = None               # optional per-robot sort key placed before wait time
 
     def step(self, frozen=frozenset()):
         n = len(self.cells)
@@ -108,7 +109,8 @@ class Pibt:
             reserved[self.cells[i]] = i
             return False
 
-        for i in sorted(range(n), key=lambda i: (-self.waited[i], i)):
+        bias = self.bias or [(0, 0)] * n
+        for i in sorted(range(n), key=lambda i: (bias[i], -self.waited[i], i)):
             if nxt[i] is None:
                 decide(i, None)
         self.cells = nxt
@@ -123,9 +125,13 @@ def collisions(before, after):
     return len(after) - len(set(after)) + swaps
 
 
-def run(n, seed, aware, ticks=400, capacity=CAPACITY, chargers=CHARGERS):
+def run(n, seed, aware, ticks=400, capacity=CAPACITY, chargers=CHARGERS,
+        queue_priority=False, charge_rate=CHARGE_RATE):
+    """Returns dict: goals, collisions, flat (robots at zero at the end), charge_ticks.
+
+    queue_priority: robots heading to a charger move first, lowest battery first.
+    """
     policy = 'energy' if aware is True else 'threshold' if aware == 'threshold' else 'none'
-    """Returns dict: goals, collisions, flat (robots at zero at the end), charge_ticks."""
     grid = Grid()
     rng = random.Random(seed)
     spots = sorted(grid.free - set(chargers))
@@ -169,6 +175,8 @@ def run(n, seed, aware, ticks=400, capacity=CAPACITY, chargers=CHARGERS):
     for _ in range(ticks):
         frozen = {i for i in range(n) if mode[i] in ('charging', 'flat')}
         before = list(pl.cells)
+        if queue_priority:
+            pl.bias = [(0, batt[i]) if mode[i] == 'to_charge' else (1, 0) for i in range(n)]
         pl.step(frozen)
         after = pl.cells
         stats['collisions'] += collisions(before, after)
@@ -176,7 +184,7 @@ def run(n, seed, aware, ticks=400, capacity=CAPACITY, chargers=CHARGERS):
             if mode[i] == 'flat':
                 continue
             if mode[i] == 'charging':
-                batt[i] = min(capacity, batt[i] + CHARGE_RATE)
+                batt[i] = min(capacity, batt[i] + charge_rate)
                 stats['charge_ticks'] += 1
                 if batt[i] >= capacity:
                     claim.pop(after[i], None)
