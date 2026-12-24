@@ -49,3 +49,15 @@ def test_queue_priority_runs_clean_and_does_not_hurt():
     queued = [e.run(10, s, True, 300, queue_priority=True) for s in range(3)]
     assert sum(r['collisions'] for r in queued) == 0
     assert sum(r['flat'] for r in queued) <= sum(r['flat'] for r in plain)
+
+
+def test_larger_reserve_helps_big_battery():
+    small = [e.run(10, s, True, 300, capacity=90, queue_priority=True, reserve=5.0) for s in range(3)]
+    big = [e.run(10, s, True, 300, capacity=90, queue_priority=True, reserve=30.0) for s in range(3)]
+    assert sum(r['collisions'] for r in big) == 0
+    assert sum(r['flat'] for r in big) <= sum(r['flat'] for r in small)
+
+
+def test_mixed_capacity_list_is_accepted():
+    r = e.run(6, 0, True, 200, capacity=[40, 90, 40, 90, 40, 90], queue_priority=True)
+    assert r['collisions'] == 0 and r['goals'] > 0

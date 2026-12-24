@@ -126,9 +126,10 @@ def collisions(before, after):
 
 
 def run(n, seed, aware, ticks=400, capacity=CAPACITY, chargers=CHARGERS,
-        queue_priority=False, charge_rate=CHARGE_RATE):
+        queue_priority=False, charge_rate=CHARGE_RATE, reserve=RESERVE):
     """Returns dict: goals, collisions, flat (robots at zero at the end), charge_ticks.
 
+    capacity: one number, or a list with one capacity per robot (mixed fleet).
     queue_priority: robots heading to a charger move first, lowest battery first.
     """
     policy = 'energy' if aware is True else 'threshold' if aware == 'threshold' else 'none'
@@ -138,7 +139,8 @@ def run(n, seed, aware, ticks=400, capacity=CAPACITY, chargers=CHARGERS,
     starts = rng.sample(spots, n)
     goals = list(starts)
     pl = Pibt(grid, starts, goals, seed=seed)
-    batt = [capacity] * n
+    caps = list(capacity) if hasattr(capacity, '__len__') else [capacity] * n
+    batt = list(caps)
     mode = ['work'] * n            # work | to_charge | charging | flat
     claim = {}                     # charger cell -> robot charging on it
     stats = dict(goals=0, collisions=0, flat=0, charge_ticks=0)
@@ -156,7 +158,7 @@ def run(n, seed, aware, ticks=400, capacity=CAPACITY, chargers=CHARGERS,
                 continue
             if policy == 'energy':
                 trip = (grid.dist_to(g)[cell] + grid.dist_to(nearest_charger(g, False))[g]) * MOVE_COST
-                if batt[i] < trip + RESERVE:
+                if batt[i] < trip + reserve:
                     break
             pl.goals[i] = g
             return
@@ -184,9 +186,9 @@ def run(n, seed, aware, ticks=400, capacity=CAPACITY, chargers=CHARGERS,
             if mode[i] == 'flat':
                 continue
             if mode[i] == 'charging':
-                batt[i] = min(capacity, batt[i] + charge_rate)
+                batt[i] = min(caps[i], batt[i] + charge_rate)
                 stats['charge_ticks'] += 1
-                if batt[i] >= capacity:
+                if batt[i] >= caps[i]:
                     claim.pop(after[i], None)
                     mode[i] = 'work'
                     new_goal(i)
@@ -210,18 +212,19 @@ def run(n, seed, aware, ticks=400, capacity=CAPACITY, chargers=CHARGERS,
                     go_charge(i)
             elif policy == 'energy':
                 back = grid.dist_to(nearest_charger(after[i], False))[after[i]] * MOVE_COST
-                if batt[i] <= back + RESERVE:
+                if batt[i] <= back + reserve:
                     go_charge(i)
     stats['flat'] = sum(m == 'flat' for m in mode)
     return stats
 
 
-def compare(counts=(6, 10), seeds=10, ticks=400, chargers=CHARGERS):
+def compare(counts=(6, 10), seeds=10, ticks=400, chargers=CHARGERS, queue_priority=False):
     out = {}
     for n in counts:
         out[n] = {}
         for name, aware in (('baseline', False), ('threshold', 'threshold'), ('energy', True)):
-            runs = [run(n, s, aware, ticks, chargers=chargers) for s in range(seeds)]
+            runs = [run(n, s, aware, ticks, chargers=chargers,
+                         queue_priority=queue_priority) for s in range(seeds)]
             out[n][name] = {k: sum(r[k] for r in runs) for k in runs[0]}
     return out
 
@@ -239,6 +242,9 @@ def show(title, **kw):
 
 
 if __name__ == '__main__':
-    show('3 chargers, 10 seeds x 400 ticks (the declared rule)')
-    show('5 chargers, 10 robots, 10 seeds x 400 ticks (not part of the declared rule)',
-         counts=(10,), chargers=MORE_CHARGERS)
+    import sys
+    qp = '--queue-priority' in sys.argv
+    tag = ' with queue priority' if qp else ''
+    show(f'3 chargers, 10 seeds x 400 ticks{tag}', queue_priority=qp)
+    show(f'5 chargers, 10 robots, 10 seeds x 400 ticks{tag}',
+         counts=(10,), chargers=MORE_CHARGERS, queue_priority=qp)

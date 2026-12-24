@@ -64,6 +64,31 @@ Capacity and charge rate (10 robots, 3 chargers, energy mode with queue priority
 
 3 chargers are enough for 10 robots (at most 10% flat) only at capacity 90 with charge rate 6 or more. At capacity 40 the fixed reserve of 20 is half the battery, so robots spend their time charging and still go flat. The 60 row is not monotone in charge rate (22, 32, 23), so with 10 seeds treat differences of around 10 as noise.
 
+Reserve scaled with capacity (`reserve=` argument; rule set before running: reserve = capacity/3, and at capacity 40 it must leave fewer flat robots than the fixed 20, with 0 collisions). 10 robots, 3 chargers, energy mode with queue priority, 10 seeds x 400 ticks, flat of 100 (goals):
+
+| capacity | fixed 20 | capacity/3 |
+|---|---|---|
+| 40 | 57 (643) | 62 (664) |
+| 60 | 32 (1413) | 32 (1413) |
+| 90 | 8 (1811) | 0 (2171) |
+
+The rule failed at capacity 40 (62 vs 57 flat, within noise of each other): a smaller reserve did not rescue the small battery. At capacity 90 the larger reserve removed all flat robots and added goals. The default stays 20.
+
+Run `python3 energy_pibt.py --queue-priority` to see the main tables with queue priority.
+
+Charge-rate-aware reserve (rule set before running: reserve = min(120 / charge rate, capacity / 2); at rate 3 it must leave fewer flat robots than the fixed 20 at capacities 60 and 90, and at rate 12 no more than 5 extra). 10 robots, 3 chargers, energy mode with queue priority, 10 seeds x 400 ticks, flat of 100 (goals):
+
+| capacity, rate | fixed 20 | scaled |
+|---|---|---|
+| 60, 3 | 22 (1131) | 21 (908) |
+| 90, 3 | 21 (1083) | 3 (1414) |
+| 60, 12 | 23 (1606) | 48 (1123) |
+| 90, 12 | 9 (2012) | 25 (1264) |
+
+The rule failed: a bigger reserve at slow charging helps at capacity 90 (21 to 3 flat) but barely at 60, and the smaller reserve at fast charging (10) made things much worse. A reserve that only grows for slow chargers was not tried.
+
+Mixed fleet (`capacity=[40, 90, ...]`, one per robot; 10 robots, 3 chargers, 10 seeds x 400 ticks, no rule set beforehand): half at 40 and half at 90 gave 43/100 flat and 1016 goals, against 15/100 and 1690 for a uniform 65 with a similar mean. The small batteries dominate the failures.
+
 Limits: one fixed map, one battery model, random goals, no charger queue priority, no check against real robot discharge curves.
 
 ## Credits
